@@ -367,6 +367,15 @@ def list_collects(limit: int = 50):
         rows = conn.execute("SELECT * FROM collects ORDER BY collected_at DESC LIMIT ?", (limit,)).fetchall()
         return {"collects": [dict(r) for r in rows]}
 
+@app.post("/api/collects")
+def add_collect(data: dict):
+    with db_conn() as conn:
+        conn.execute(
+            "INSERT INTO collects (source_platform, source_url, raw_content, idea_id) VALUES (?,?,?,?)",
+            (data.get('source_platform'), data.get('source_url'), data.get('raw_content'), data.get('idea_id'))
+        )
+        return {"message": "recorded"}
+
 @app.get("/api/collects/stats")
 def collect_stats():
     with db_conn() as conn:
