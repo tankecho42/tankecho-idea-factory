@@ -216,6 +216,13 @@ createApp({
       { key:'innovation', label:'创新度' },
     ];
 
+    const copyPicks = () => {
+      const text = todayPicks.value.picks.map((p,i) =>
+        `${i+1}. ${p.title} (${p.total_score?.toFixed(1)}/5)\n   ${p.description}`
+      ).join('\n\n');
+      navigator.clipboard.writeText(text).then(() => showToast('已复制到剪贴板'));
+    };
+
     const rateIdea = async (idea) => {
       const d = await api(`/api/ideas/${idea.id}/rate`, {
         method:'POST', headers:{'Content-Type':'application/json'},
@@ -247,7 +254,7 @@ createApp({
       loadIdeas, loadPicks, loadFavorites, loadTags, loadHistory, loadAnalytics,
       toggleFav, changeStatus, deleteIdea, openAdd, addTag, addIdea, toggleTagFilter,
       debounceSearch, doExport, parsedTags, statusLabel, formatDate, formatPickDate,
-      rateIdea, scoreDims
+      rateIdea, scoreDims, copyPicks
     };
   }
 }).mount('#app');

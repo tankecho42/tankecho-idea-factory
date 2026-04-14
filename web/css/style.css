@@ -72,6 +72,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px 24px; }
 .pick-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .pick-date { font-size: 14px; color: var(--text2); padding: 8px 14px; background: var(--surface); border-radius: var(--radius-sm); border-left: 3px solid var(--green); }
 .pick-count { font-size: 12px; color: var(--text3); }
+.copy-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text2); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; margin-left: auto; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); }
 
 /* Cards */
 .idea-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 8px; cursor: pointer; transition: all 0.12s; }

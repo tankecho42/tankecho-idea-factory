@@ -33,6 +33,7 @@
       <div class="pick-header" v-if="todayPicks.picks?.length">
         <span class="pick-date">📅 {{todayPicks.date}}</span>
         <span class="pick-count">{{todayPicks.picks.length}} 个精选</span>
+        <button class="copy-btn" @click="copyPicks" title="复制推荐">📋 复制</button>
       </div>
       <idea-card v-for="(pick, idx) in todayPicks.picks" :key="pick.idea_id" :idea="pick" :rank="idx+1" rank-style="gradient" @click="selected=pick"></idea-card>
       <empty-state v-if="!todayPicks.picks?.length" icon="🎉" title="今天还没有推荐" sub="AI持续收集中，每天8:00前推送3个精选"></empty-state>
