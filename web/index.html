@@ -257,13 +257,14 @@
           <h4>🔗 参考</h4>
           <p v-for="link in selected.ref_links.split(',')" :key="link"><a :href="link.trim()" target="_blank">{{link.trim()}}</a></p>
         </div>
-        <div class="detail-section scores-grid" v-if="selected.feasibility">
-          <h4>📊 评分</h4>
-          <div class="score-item"><span>可行性</span><div class="bar"><div class="bar-fill" :style="{width:selected.feasibility*20+'%'}"></div></div><span>{{selected.feasibility}}</span></div>
-          <div class="score-item"><span>市场</span><div class="bar"><div class="bar-fill" :style="{width:selected.market_potential*20+'%'}"></div></div><span>{{selected.market_potential}}</span></div>
-          <div class="score-item"><span>竞争</span><div class="bar"><div class="bar-fill" :style="{width:selected.competition*20+'%'}"></div></div><span>{{selected.competition}}</span></div>
-          <div class="score-item"><span>匹配</span><div class="bar"><div class="bar-fill" :style="{width:selected.tech_match*20+'%'}"></div></div><span>{{selected.tech_match}}</span></div>
-          <div class="score-item"><span>创新</span><div class="bar"><div class="bar-fill" :style="{width:selected.innovation*20+'%'}"></div></div><span>{{selected.innovation}}</span></div>
+        <div class="detail-section" v-if="selected.feasibility || selected.id">
+          <h4>📊 评分 <small v-if="selected.total_score" style="color:var(--accent)">综合 {{selected.total_score.toFixed(1)}}</small></h4>
+          <div class="rate-row" v-for="dim in scoreDims" :key="dim.key">
+            <span class="rate-label">{{dim.label}}</span>
+            <input type="range" min="1" max="5" step="1" :value="selected[dim.key]||3" @input="selected[dim.key]=+$event.target.value" @change="rateIdea(selected)">
+            <span class="rate-value">{{selected[dim.key]||'—'}}</span>
+          </div>
+          <button v-if="!selected.feasibility" class="btn-primary btn-sm" @click="rateIdea(selected)" style="margin-top:10px">保存评分</button>
         </div>
         <div class="detail-meta">
           <span v-if="selected.estimated_hours">⏱ {{selected.estimated_hours}}h</span>

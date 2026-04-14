@@ -247,6 +247,13 @@ h3 { font-size: 14px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden;
 .loading-bar { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 9999; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: loadingSlide 1s ease infinite; }
 @keyframes loadingSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
 
+/* Rate sliders */
+.rate-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.rate-label { width: 72px; font-size: 12px; color: var(--text2); flex-shrink: 0; }
+.rate-row input[type="range"] { flex: 1; accent-color: var(--accent); height: 4px; }
+.rate-value { width: 24px; text-align: center; font-size: 14px; font-weight: 700; color: var(--accent); }
+.btn-sm { padding: 5px 12px; font-size: 12px; }
+
 /* Mini score bars */
 .mini-scores { display: flex; gap: 3px; margin-top: 8px; height: 3px; }
 .mini-bar { flex: 1; height: 100%; background: var(--surface2); border-radius: 1px; overflow: hidden; }

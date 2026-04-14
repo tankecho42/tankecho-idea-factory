@@ -208,6 +208,26 @@ createApp({
     const statusLabel = (s) => ({ candidate:'候选', pushed:'已推送', doing:'开发中', done:'已完成', shelved:'搁置', abandoned:'废弃' }[s] || s);
     const formatDate = (s) => { if (!s) return ''; try { const d = new Date(s.replace(' ','T')); return d.toLocaleDateString('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); } catch { return s; } };
     const formatPickDate = (s) => { if (!s) return ''; try { const d = new Date(s); return d.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short'}); } catch { return s; } };
+    const scoreDims = [
+      { key:'feasibility', label:'技术可行性' },
+      { key:'market_potential', label:'市场潜力' },
+      { key:'competition', label:'竞争程度' },
+      { key:'tech_match', label:'技术匹配' },
+      { key:'innovation', label:'创新度' },
+    ];
+
+    const rateIdea = async (idea) => {
+      const d = await api(`/api/ideas/${idea.id}/rate`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+          feasibility: idea.feasibility, market_potential: idea.market_potential,
+          competition: idea.competition, tech_match: idea.tech_match, innovation: idea.innovation
+        })
+      });
+      idea.total_score = d.total_score;
+      showToast(`评分已更新: ${d.total_score?.toFixed(1)}`);
+      loadStats();
+    };
 
     const maxScoreCount = computed(() => Math.max(...(analytics.value.score_distribution||[]).map(d=>d.count), 1));
     const maxWeekly = computed(() => Math.max(...(analytics.value.weekly||[]).map(w=>w.count), 1));
@@ -226,7 +246,8 @@ createApp({
       maxScoreCount, maxWeekly,
       loadIdeas, loadPicks, loadFavorites, loadTags, loadHistory, loadAnalytics,
       toggleFav, changeStatus, deleteIdea, openAdd, addTag, addIdea, toggleTagFilter,
-      debounceSearch, doExport, parsedTags, statusLabel, formatDate, formatPickDate
+      debounceSearch, doExport, parsedTags, statusLabel, formatDate, formatPickDate,
+      rateIdea, scoreDims
     };
   }
 }).mount('#app');
