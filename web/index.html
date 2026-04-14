@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Idea Factory 💡</title>
 <link rel="stylesheet" href="/css/style.css">
 </head>
@@ -10,41 +10,30 @@
 <div id="app">
   <header>
     <div class="header-inner">
-      <h1>💡 Idea Factory</h1>
-      <nav class="tabs">
-        <button :class="{active: tab==='daily'}" @click="tab='daily'; loadPicks()">📊 今日推荐</button>
-        <button :class="{active: tab==='pool'}" @click="tab='pool'; loadIdeas()">🌊 候选池 <span class="badge">{{stats.total}}</span></button>
-        <button :class="{active: tab==='favorites'}" @click="tab='favorites'; loadFavorites()">⭐ 收藏</button>
+      <h1>💡</h1>
+      <nav class="tabs" ref="tabsRef">
+        <button :class="{active: tab==='daily'}" @click="tab='daily'; loadPicks()">📊 今日</button>
+        <button :class="{active: tab==='pool'}" @click="tab='pool'; loadIdeas()">🌊 候选池 <span class="badge" v-if="stats.total">{{stats.total}}</span></button>
+        <button :class="{active: tab==='favorites'}" @click="tab='favorites'; loadFavorites()">⭐</button>
+        <button :class="{active: tab==='history'}" @click="tab='history'; loadHistory()">📅 历史</button>
+        <button :class="{active: tab==='analytics'}" @click="tab='analytics'; loadAnalytics()">📈 分析</button>
       </nav>
       <div class="header-actions">
-        <button class="add-btn" @click="showAdd=true">+ 添加Idea</button>
+        <button class="icon-btn" @click="showExport=true" title="导出">📤</button>
+        <button class="add-btn" @click="openAdd">+</button>
       </div>
     </div>
   </header>
 
   <main>
-    <!-- Daily Picks -->
+    <!-- Daily -->
     <div v-if="tab==='daily'" class="daily-view">
-      <div class="pick-date" v-if="todayPicks.picks?.length">
-        📅 {{todayPicks.date}} · 今日精选
+      <div class="pick-header" v-if="todayPicks.picks?.length">
+        <span class="pick-date">📅 {{todayPicks.date}}</span>
+        <span class="pick-count">{{todayPicks.picks.length}} 个精选</span>
       </div>
-      <div v-for="(pick, idx) in todayPicks.picks" :key="pick.idea_id" class="idea-card pushed" @click="selected=pick">
-        <div class="card-header">
-          <span class="rank">#{{idx+1}}</span>
-          <h3>{{pick.title}}</h3>
-          <span class="score">{{pick.total_score?.toFixed(1)}}</span>
-        </div>
-        <p class="desc">{{pick.description}}</p>
-        <div class="tags">
-          <span v-if="pick.estimated_hours" class="tag">⏱ {{pick.estimated_hours}}h</span>
-          <span class="tag" v-for="(v,k) in scoreMap(pick)" :key="k">{{k}} {{v}}</span>
-        </div>
-      </div>
-      <div v-if="!todayPicks.picks?.length" class="empty-state">
-        <div class="empty-icon">🎉</div>
-        <p>今天还没有推荐</p>
-        <p class="sub">AI正在持续收集和思考中，每天8:00前推送3个精选</p>
-      </div>
+      <idea-card v-for="(pick, idx) in todayPicks.picks" :key="pick.idea_id" :idea="pick" :rank="idx+1" rank-style="gradient" @click="selected=pick"></idea-card>
+      <empty-state v-if="!todayPicks.picks?.length" icon="🎉" title="今天还没有推荐" sub="AI持续收集中，每天8:00前推送3个精选"></empty-state>
     </div>
 
     <!-- Pool -->
@@ -52,21 +41,24 @@
       <div class="toolbar">
         <div class="search-box">
           <span>🔍</span>
-          <input v-model="search" placeholder="搜索idea..." @input="debounceSearch">
+          <input v-model="search" placeholder="搜索idea..." @input="debounceSearch" ref="searchRef">
+          <button v-if="search" class="clear-btn" @click="search=''; loadIdeas()">✕</button>
         </div>
+      </div>
+      <div class="filter-bar">
         <div class="filters">
           <select v-model="filter.status" @change="loadIdeas">
             <option value="">全部状态</option>
-            <option value="candidate">候选</option>
-            <option value="pushed">已推送</option>
-            <option value="doing">开发中</option>
-            <option value="done">已完成</option>
-            <option value="shelved">搁置</option>
+            <option value="candidate">📋 候选</option>
+            <option value="pushed">📤 已推送</option>
+            <option value="doing">🔨 开发中</option>
+            <option value="done">✅ 完成</option>
+            <option value="shelved">📦 搁置</option>
           </select>
           <select v-model="filter.sort" @change="loadIdeas">
             <option value="score">按评分</option>
-            <option value="newest">最新</option>
-            <option value="oldest">最早</option>
+            <option value="newest">最新优先</option>
+            <option value="oldest">最早优先</option>
             <option value="hours_asc">工时↑</option>
           </select>
           <div class="range-filter">
@@ -74,64 +66,99 @@
             <input type="range" v-model.number="filter.minScore" min="0" max="5" step="0.5" @change="loadIdeas">
           </div>
         </div>
+        <span class="results-count">{{ideas.length}}/{{total}}</span>
       </div>
-      <div class="results-info">{{ideas.length}} / {{total}} 个结果</div>
-      <div v-for="idea in ideas" :key="idea.id" class="idea-card" :class="idea.status" @click="selected=idea">
-        <div class="card-header">
-          <span class="status-dot" :class="idea.status"></span>
-          <h3>{{idea.title}}</h3>
-          <button class="fav-btn" @click.stop="toggleFav(idea)">{{idea.is_favorite ? '⭐' : '☆'}}</button>
-          <span class="score" v-if="idea.total_score">{{idea.total_score?.toFixed(1)}}</span>
-        </div>
-        <p class="desc">{{idea.description}}</p>
-        <div class="tags">
-          <span v-if="idea.estimated_hours" class="tag">⏱ {{idea.estimated_hours}}h</span>
-          <span v-if="idea.source_platform" class="tag tag-source">{{idea.source_platform}}</span>
-          <span class="tag" v-for="(v,k) in scoreMap(idea)" :key="k">{{k}} {{v}}</span>
-        </div>
-        <div class="card-footer">
-          <span class="date">{{formatDate(idea.created_at)}}</span>
-          <div class="card-actions">
-            <span class="status-label" :class="idea.status">{{statusLabel(idea.status)}}</span>
-            <div class="status-dropdown">
-              <button class="action-btn" @click.stop="toggleDropdown(idea)">⋯</button>
-              <div class="dropdown-menu" v-if="openDropdown===idea.id">
-                <button @click.stop="changeStatus(idea,'candidate')">📋 候选</button>
-                <button @click.stop="changeStatus(idea,'pushed')">📤 推送</button>
-                <button @click.stop="changeStatus(idea,'doing')">🔨 开发中</button>
-                <button @click.stop="changeStatus(idea,'done')">✅ 完成</button>
-                <button @click.stop="changeStatus(idea,'shelved')">📦 搁置</button>
-                <button @click.stop="deleteIdea(idea)" class="danger">🗑 删除</button>
-              </div>
-            </div>
-          </div>
-        </div>
+      <!-- Tag filter chips -->
+      <div class="tag-chips" v-if="allTags.length">
+        <button :class="{active: filter.tag===t.name}" @click="toggleTagFilter(t.name)" class="chip" v-for="t in allTags.slice(0,8)" :key="t.name">{{t.name}} <small>{{t.count}}</small></button>
       </div>
-      <div v-if="ideas.length===0 && !loading" class="empty-state">
-        <div class="empty-icon">🤔</div>
-        <p>{{search ? '没有匹配的结果' : '候选池暂时为空'}}</p>
-      </div>
+      <idea-card v-for="idea in ideas" :key="idea.id" :idea="idea" @click="selected=idea" @fav="toggleFav(idea); if(tab==='favorites') loadFavorites()" @status="changeStatus(idea,$event)" @delete="deleteIdea(idea)"></idea-card>
+      <empty-state v-if="ideas.length===0 && !loading" :icon="search?'🔍':'🤔'" :title="search?'没有匹配结果':'候选池为空'" :sub="search?'试试其他关键词':'AI正在收集中'"></empty-state>
     </div>
 
     <!-- Favorites -->
     <div v-if="tab==='favorites'">
-      <div v-for="idea in favorites" :key="idea.id" class="idea-card" @click="selected=idea">
-        <div class="card-header">
-          <span class="status-dot" :class="idea.status"></span>
-          <h3>{{idea.title}}</h3>
-          <button class="fav-btn" @click.stop="toggleFav(idea); loadFavorites()">⭐</button>
-          <span class="score" v-if="idea.total_score">{{idea.total_score?.toFixed(1)}}</span>
+      <idea-card v-for="idea in favorites" :key="idea.id" :idea="idea" @click="selected=idea" @fav="toggleFav(idea); loadFavorites()" @status="changeStatus(idea,$event)" @delete="deleteIdea(idea)"></idea-card>
+      <empty-state v-if="favorites.length===0" icon="⭐" title="还没有收藏" sub="点击☆收藏感兴趣的idea"></empty-state>
+    </div>
+
+    <!-- History -->
+    <div v-if="tab==='history'">
+      <div class="history-item" v-for="h in history" :key="h.pick_date">
+        <div class="history-date">
+          <span class="date-main">{{formatPickDate(h.pick_date)}}</span>
+          <span class="date-sub">{{h.count}}个推荐 · 均{{h.avg_score?.toFixed(1)}}</span>
         </div>
-        <p class="desc">{{idea.description}}</p>
-        <div class="card-footer">
-          <span class="date">{{formatDate(idea.created_at)}}</span>
-          <span class="status-label" :class="idea.status">{{statusLabel(idea.status)}}</span>
+        <div class="history-titles">{{h.titles}}</div>
+      </div>
+      <empty-state v-if="history.length===0" icon="📅" title="暂无推荐历史"></empty-state>
+    </div>
+
+    <!-- Analytics -->
+    <div v-if="tab==='analytics'">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value">{{stats.total}}</div>
+          <div class="stat-label">总Ideas</div>
+        </div>
+        <div class="stat-card accent">
+          <div class="stat-value">{{stats.avg_score}}</div>
+          <div class="stat-label">平均分</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-value">{{stats.pushed}}</div>
+          <div class="stat-label">已推送</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="stat-value">{{stats.doing}}</div>
+          <div class="stat-label">开发中</div>
+        </div>
+        <div class="stat-card yellow">
+          <div class="stat-value">{{stats.favorites}}</div>
+          <div class="stat-label">已收藏</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">{{analytics.status_distribution?.length || 0}}</div>
+          <div class="stat-label">状态类型</div>
         </div>
       </div>
-      <div v-if="favorites.length===0" class="empty-state">
-        <div class="empty-icon">⭐</div>
-        <p>还没有收藏的idea</p>
-        <p class="sub">点击idea卡片上的☆收藏感兴趣的项目</p>
+      
+      <div class="analytics-section" v-if="analytics.score_distribution?.length">
+        <h3>📊 评分分布</h3>
+        <div class="dist-bar-wrap" v-for="d in analytics.score_distribution" :key="d.bucket">
+          <span class="dist-label">{{d.bucket}}</span>
+          <div class="dist-bar"><div class="dist-fill" :style="{width: (d.count / maxScoreCount * 100) + '%'}"></div></div>
+          <span class="dist-count">{{d.count}}</span>
+        </div>
+      </div>
+
+      <div class="analytics-section" v-if="analytics.status_distribution?.length">
+        <h3>📋 状态分布</h3>
+        <div class="status-pills">
+          <span class="status-pill" :class="s.status" v-for="s in analytics.status_distribution" :key="s.status">
+            {{statusLabel(s.status)}} {{s.count}}
+          </span>
+        </div>
+      </div>
+
+      <div class="analytics-section" v-if="analytics.top_tags?.length">
+        <h3>🏷️ 热门标签</h3>
+        <div class="tag-cloud">
+          <span class="tag-cloud-item" v-for="t in analytics.top_tags" :key="t.tag">{{t.tag}} <small>{{t.count}}</small></span>
+        </div>
+      </div>
+
+      <div class="analytics-section" v-if="analytics.weekly?.length">
+        <h3>📈 每周趋势</h3>
+        <div class="weekly-bars">
+          <div class="weekly-item" v-for="w in analytics.weekly" :key="w.week">
+            <div class="weekly-bar-wrap">
+              <div class="weekly-bar" :style="{height: (w.count / maxWeekly * 100) + '%'}"></div>
+            </div>
+            <span class="weekly-label">{{w.week}}</span>
+            <span class="weekly-count">{{w.count}}</span>
+          </div>
+        </div>
       </div>
     </div>
   </main>
@@ -140,25 +167,27 @@
   <div v-if="showAdd" class="modal-overlay" @click.self="showAdd=false">
     <div class="modal">
       <div class="modal-header">
-        <h2>✨ 添加新Idea</h2>
+        <h2>✨ 新Idea</h2>
         <button class="close-btn" @click="showAdd=false">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
           <label>标题 *</label>
-          <input v-model="newIdea.title" placeholder="简洁描述这个idea">
+          <input v-model="newIdea.title" placeholder="简洁描述" @keyup.enter="if(newIdea.title&&newIdea.description) addIdea()">
         </div>
         <div class="form-group">
           <label>描述 *</label>
           <textarea v-model="newIdea.description" rows="3" placeholder="一句话说清楚这是什么"></textarea>
         </div>
-        <div class="form-group">
-          <label>痛点</label>
-          <textarea v-model="newIdea.problem" rows="2" placeholder="解决什么问题？谁在痛？"></textarea>
-        </div>
-        <div class="form-group">
-          <label>解决方案</label>
-          <textarea v-model="newIdea.solution" rows="2" placeholder="你的解决思路"></textarea>
+        <div class="form-row">
+          <div class="form-group">
+            <label>痛点</label>
+            <textarea v-model="newIdea.problem" rows="2" placeholder="谁在痛？"></textarea>
+          </div>
+          <div class="form-group">
+            <label>方案</label>
+            <textarea v-model="newIdea.solution" rows="2" placeholder="解决思路"></textarea>
+          </div>
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -166,14 +195,41 @@
             <input v-model.number="newIdea.estimated_hours" type="number" min="1">
           </div>
           <div class="form-group">
-            <label>来源</label>
-            <input v-model="newIdea.source_url" placeholder="参考链接">
+            <label>标签</label>
+            <input v-model="newIdea.tagInput" placeholder="回车添加" @keyup.enter.prevent="addTag">
+            <div class="tag-input-tags">
+              <span class="input-tag" v-for="t in newIdea.tags" :key="t">{{t}} <button @click="newIdea.tags=newIdea.tags.filter(x=>x!==t)">×</button></span>
+            </div>
           </div>
+        </div>
+        <div class="form-group">
+          <label>来源链接</label>
+          <input v-model="newIdea.source_url" placeholder="https://...">
         </div>
         <div class="form-actions">
           <button class="btn-secondary" @click="showAdd=false">取消</button>
-          <button class="btn-primary" @click="addIdea" :disabled="!newIdea.title || !newIdea.description">添加</button>
+          <button class="btn-primary" @click="addIdea" :disabled="!newIdea.title||!newIdea.description">添加</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div v-if="showExport" class="modal-overlay" @click.self="showExport=false">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>📤 导出</h2>
+        <button class="close-btn" @click="showExport=false">✕</button>
+      </div>
+      <div class="modal-body export-options">
+        <button class="export-btn" @click="doExport('json')">
+          <span>📄</span> JSON 格式
+          <small>完整数据，可导入</small>
+        </button>
+        <button class="export-btn" @click="doExport('csv')">
+          <span>📊</span> CSV 格式
+          <small>表格打开，方便筛选</small>
+        </button>
       </div>
     </div>
   </div>
@@ -182,51 +238,43 @@
   <div v-if="selected" class="modal-overlay" @click.self="selected=null">
     <div class="modal">
       <div class="modal-header">
-        <h2>{{selected.title}}</h2>
+        <div>
+          <h2>{{selected.title}}</h2>
+          <div class="detail-tags" v-if="parsedTags(selected.tags).length">
+            <span class="detail-tag" v-for="t in parsedTags(selected.tags)" :key="t">{{t}}</span>
+          </div>
+        </div>
         <button class="close-btn" @click="selected=null">✕</button>
       </div>
       <div class="modal-body">
-        <div class="detail-section">
-          <h4>📝 描述</h4>
-          <p>{{selected.description}}</p>
-        </div>
-        <div class="detail-section" v-if="selected.problem">
-          <h4>🎯 痛点</h4>
-          <p>{{selected.problem}}</p>
-        </div>
-        <div class="detail-section" v-if="selected.solution">
-          <h4>💡 方案</h4>
-          <p>{{selected.solution}}</p>
-        </div>
-        <div class="detail-section" v-if="selected.tech_approach">
-          <h4>🔧 技术方案</h4>
-          <p>{{selected.tech_approach}}</p>
-        </div>
+        <div class="detail-section" v-if="selected.description"><h4>📝 描述</h4><p>{{selected.description}}</p></div>
+        <div class="detail-section" v-if="selected.problem"><h4>🎯 痛点</h4><p>{{selected.problem}}</p></div>
+        <div class="detail-section" v-if="selected.solution"><h4>💡 方案</h4><p>{{selected.solution}}</p></div>
+        <div class="detail-section" v-if="selected.tech_approach"><h4>🔧 技术方案</h4><p>{{selected.tech_approach}}</p></div>
         <div class="detail-section" v-if="selected.ref_links">
           <h4>🔗 参考</h4>
           <p v-for="link in selected.ref_links.split(',')" :key="link"><a :href="link.trim()" target="_blank">{{link.trim()}}</a></p>
         </div>
         <div class="detail-section scores-grid" v-if="selected.feasibility">
           <h4>📊 评分</h4>
-          <div class="score-item"><span>技术可行性</span><div class="bar"><div class="bar-fill" :style="{width: selected.feasibility*20+'%'}"></div></div><span>{{selected.feasibility}}/5</span></div>
-          <div class="score-item"><span>市场潜力</span><div class="bar"><div class="bar-fill" :style="{width: selected.market_potential*20+'%'}"></div></div><span>{{selected.market_potential}}/5</span></div>
-          <div class="score-item"><span>竞争程度</span><div class="bar"><div class="bar-fill" :style="{width: selected.competition*20+'%'}"></div></div><span>{{selected.competition}}/5</span></div>
-          <div class="score-item"><span>技术匹配</span><div class="bar"><div class="bar-fill" :style="{width: selected.tech_match*20+'%'}"></div></div><span>{{selected.tech_match}}/5</span></div>
-          <div class="score-item"><span>创新度</span><div class="bar"><div class="bar-fill" :style="{width: selected.innovation*20+'%'}"></div></div><span>{{selected.innovation}}/5</span></div>
+          <div class="score-item"><span>可行性</span><div class="bar"><div class="bar-fill" :style="{width:selected.feasibility*20+'%'}"></div></div><span>{{selected.feasibility}}</span></div>
+          <div class="score-item"><span>市场</span><div class="bar"><div class="bar-fill" :style="{width:selected.market_potential*20+'%'}"></div></div><span>{{selected.market_potential}}</span></div>
+          <div class="score-item"><span>竞争</span><div class="bar"><div class="bar-fill" :style="{width:selected.competition*20+'%'}"></div></div><span>{{selected.competition}}</span></div>
+          <div class="score-item"><span>匹配</span><div class="bar"><div class="bar-fill" :style="{width:selected.tech_match*20+'%'}"></div></div><span>{{selected.tech_match}}</span></div>
+          <div class="score-item"><span>创新</span><div class="bar"><div class="bar-fill" :style="{width:selected.innovation*20+'%'}"></div></div><span>{{selected.innovation}}</span></div>
         </div>
         <div class="detail-meta">
           <span v-if="selected.estimated_hours">⏱ {{selected.estimated_hours}}h</span>
           <span>📅 {{formatDate(selected.created_at)}}</span>
           <span v-if="selected.source_platform">📡 {{selected.source_platform}}</span>
-          <span>综合分 {{selected.total_score?.toFixed(1) || '—'}}</span>
+          <span>综合 {{selected.total_score?.toFixed(1) || '—'}}</span>
           <span class="status-label" :class="selected.status">{{statusLabel(selected.status)}}</span>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Toast -->
-  <div v-if="toast" class="toast" :class="toast.type">{{toast.msg}}</div>
+  <toast v-if="toast" :msg="toast.msg" :type="toast.type"></toast>
 </div>
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>

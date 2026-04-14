@@ -102,6 +102,8 @@ class IdeaCreate(BaseModel):
     estimated_hours: Optional[int] = None
     source_url: Optional[str] = None
     source_platform: Optional[str] = None
+    source_title: Optional[str] = None
+    tags: Optional[list[str]] = None
 
 class IdeaUpdate(BaseModel):
     title: Optional[str] = None
@@ -112,6 +114,7 @@ class IdeaUpdate(BaseModel):
     ref_links: Optional[str] = None
     estimated_hours: Optional[int] = None
     notes: Optional[str] = None
+    tags: Optional[list[str]] = None
 
 class IdeaRate(BaseModel):
     feasibility: Optional[int] = None
@@ -217,12 +220,14 @@ def get_idea(idea_id: int):
 @app.post("/api/ideas")
 def create_idea(data: IdeaCreate):
     with db_conn() as conn:
+        tags_json = json.dumps(data.tags) if data.tags else '[]'
         conn.execute(
             """INSERT INTO ideas (title, description, problem, solution, tech_approach,
-               ref_links, estimated_hours, source_url, source_platform, status)
-               VALUES (?,?,?,?,?,?,?,?,?)""",
+               ref_links, estimated_hours, source_url, source_platform, source_title, tags, status)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
             (data.title, data.description, data.problem, data.solution, data.tech_approach,
-             data.ref_links, data.estimated_hours, data.source_url, data.source_platform, 'candidate')
+             data.ref_links, data.estimated_hours, data.source_url, data.source_platform,
+             data.source_title, tags_json, 'candidate')
         )
         idea_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
         return {"id": idea_id, "message": "created"}
@@ -358,6 +363,105 @@ def collect_stats():
         platforms = conn.execute("SELECT source_platform, COUNT(*) as cnt FROM collects GROUP BY source_platform").fetchall()
         return {"total": total, "with_idea": with_idea, "platforms": [dict(r) for r in platforms]}
 
+# ============ Tags ============
+
+@app.post("/api/ideas/{idea_id}/tags")
+def update_tags(idea_id: int, tags: list[str]):
+    with db_conn() as conn:
+        conn.execute("UPDATE ideas SET tags=?, updated_at=datetime('now','localtime') WHERE id=?", (json.dumps(tags), idea_id))
+        return {"tags": tags}
+
+@app.get("/api/tags")
+def list_all_tags():
+    with db_conn() as conn:
+        rows = conn.execute("SELECT tags FROM ideas WHERE tags IS NOT NULL AND tags != '[]'").fetchall()
+        tag_count = {}
+        for r in rows:
+            try:
+                for t in json.loads(r['tags']):
+                    tag_count[t] = tag_count.get(t, 0) + 1
+            except: pass
+        sorted_tags = sorted(tag_count.items(), key=lambda x: -x[1])
+        return {"tags": [{"name": t, "count": c} for t, c in sorted_tags]}
+
+# ============ Export ============
+
+@app.get("/api/export/json")
+def export_json():
+    with db_conn() as conn:
+        rows = conn.execute("SELECT * FROM ideas ORDER BY total_score DESC NULLS LAST").fetchall()
+        ideas = [dict(r) for r in rows]
+        for idea in ideas:
+            try: idea['tags'] = json.loads(idea.get('tags', '[]'))
+            except: idea['tags'] = []
+        return ideas
+
+@app.get("/api/export/csv")
+def export_csv():
+    import csv, io
+    with db_conn() as conn:
+        rows = conn.execute("SELECT id,title,description,problem,solution,tech_approach,ref_links,estimated_hours,status,total_score,source_platform,created_at FROM ideas ORDER BY total_score DESC NULLS LAST").fetchall()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['id','title','description','problem','solution','tech_approach','ref_links','estimated_hours','status','total_score','source_platform','created_at'])
+    for r in rows:
+        writer.writerow(r)
+    from fastapi.responses import PlainTextResponse
+    return PlainTextResponse(content=output.getvalue(), media_type="text/csv")
+
+# ============ Analytics ============
+
+@app.get("/api/analytics/weekly")
+def weekly_stats():
+    with db_conn() as conn:
+        # Ideas added per week
+        weekly = conn.execute("""
+            SELECT strftime('%Y-W%W', created_at) as week, COUNT(*) as count, AVG(total_score) as avg_score
+            FROM ideas GROUP BY week ORDER BY week DESC LIMIT 12
+        """).fetchall()
+        # Score distribution
+        dist = conn.execute("""
+            SELECT CASE 
+                WHEN total_score >= 4.0 THEN '4-5 (优秀)'
+                WHEN total_score >= 3.0 THEN '3-4 (良好)'
+                WHEN total_score >= 2.0 THEN '2-3 (一般)'
+                ELSE '< 2 (待定)'
+            END as bucket, COUNT(*) as count
+            FROM ideas WHERE total_score IS NOT NULL GROUP BY bucket
+        """).fetchall()
+        # Status distribution
+        statuses = conn.execute("SELECT status, COUNT(*) as count FROM ideas GROUP BY status").fetchall()
+        # Tags distribution
+        tag_rows = conn.execute("SELECT tags FROM ideas WHERE tags IS NOT NULL AND tags != '[]'").fetchall()
+        tag_count = {}
+        for r in tag_rows:
+            try:
+                for t in json.loads(r['tags']):
+                    tag_count[t] = tag_count.get(t, 0) + 1
+            except: pass
+        top_tags = sorted(tag_count.items(), key=lambda x: -x[1])[:10]
+        return {
+            "weekly": [dict(r) for r in weekly],
+            "score_distribution": [dict(r) for r in dist],
+            "status_distribution": [dict(r) for r in statuses],
+            "top_tags": [{"tag": t, "count": c} for t, c in top_tags]
+        }
+
+# ============ History ============
+
+@app.get("/api/history")
+def pick_history(days: int = Query(default=30, le=90)):
+    with db_conn() as conn:
+        rows = conn.execute("""
+            SELECT dp.pick_date, COUNT(*) as count,
+                   GROUP_CONCAT(i.title, ' | ') as titles,
+                   AVG(i.total_score) as avg_score
+            FROM daily_picks dp JOIN ideas i ON dp.idea_id = i.id
+            WHERE dp.pick_date >= date('now', '-' || ? || ' days')
+            GROUP BY dp.pick_date ORDER BY dp.pick_date DESC
+        """, (days,)).fetchall()
+        return {"history": [dict(r) for r in rows]}
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "idea-factory", "version": "1.1.0"}
+    return {"status": "ok", "service": "idea-factory", "version": "1.2.0"}
