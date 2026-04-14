@@ -18,6 +18,12 @@ const IdeaCard = {
       </div>
       <div @click="$emit('click')">
         <p class="desc">{{idea.description}}</p>
+        <!-- Mini score bars -->
+        <div class="mini-scores" v-if="idea.feasibility">
+          <div class="mini-bar" v-for="s in miniScores(idea)" :key="s.label" :title="s.label+': '+s.value+'/5'">
+            <div class="mini-fill" :style="{width: s.value*20+'%', background: s.color}"></div>
+          </div>
+        </div>
         <div class="tags" v-if="idea.estimated_hours || idea.source_platform || parsedTags(idea.tags).length">
           <span v-if="idea.estimated_hours" class="tag">⏱ {{idea.estimated_hours}}h</span>
           <span v-if="idea.source_platform" class="tag tag-source">{{idea.source_platform}}</span>
@@ -50,7 +56,17 @@ const IdeaCard = {
     const parsedTags = (tags) => { try { return JSON.parse(tags || '[]'); } catch { return []; } };
     const statusLabel = (s) => ({ candidate:'候选', pushed:'已推送', doing:'开发中', done:'已完成', shelved:'搁置' }[s] || s);
     const formatDate = (s) => { if (!s) return ''; try { const d = new Date(s.replace(' ','T')); return d.toLocaleDateString('zh-CN',{month:'short',day:'numeric'}); } catch { return s; } };
-    return { open, emitStatus, parsedTags, statusLabel, formatDate };
+    const miniScores = (idea) => {
+      const dims = [
+        { key:'feasibility', label:'可行性', color:'var(--green)' },
+        { key:'market_potential', label:'市场', color:'var(--accent)' },
+        { key:'competition', label:'竞争', color:'var(--yellow)' },
+        { key:'tech_match', label:'匹配', color:'var(--blue)' },
+        { key:'innovation', label:'创新', color:'var(--accent2)' },
+      ];
+      return dims.filter(d => idea[d.key]).map(d => ({ label:d.label, value:idea[d.key], color:d.color }));
+    };
+    return { open, emitStatus, parsedTags, statusLabel, formatDate, miniScores };
   }
 };
 

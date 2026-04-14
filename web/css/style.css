@@ -247,5 +247,10 @@ h3 { font-size: 14px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden;
 .loading-bar { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 9999; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: loadingSlide 1s ease infinite; }
 @keyframes loadingSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
 
+/* Mini score bars */
+.mini-scores { display: flex; gap: 3px; margin-top: 8px; height: 3px; }
+.mini-bar { flex: 1; height: 100%; background: var(--surface2); border-radius: 1px; overflow: hidden; }
+.mini-fill { height: 100%; border-radius: 1px; transition: width 0.3s ease; }
+
 /* Safe areas for mobile */
 body { padding-bottom: env(safe-area-inset-bottom, 0); }
