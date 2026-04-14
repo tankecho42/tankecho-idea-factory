@@ -104,6 +104,11 @@ class IdeaCreate(BaseModel):
     source_platform: Optional[str] = None
     source_title: Optional[str] = None
     tags: Optional[list[str]] = None
+    feasibility: Optional[int] = None
+    market_potential: Optional[int] = None
+    competition: Optional[int] = None
+    tech_match: Optional[int] = None
+    innovation: Optional[int] = None
 
 class IdeaUpdate(BaseModel):
     title: Optional[str] = None
@@ -221,13 +226,20 @@ def get_idea(idea_id: int):
 def create_idea(data: IdeaCreate):
     with db_conn() as conn:
         tags_json = json.dumps(data.tags) if data.tags else '[]'
+        # Calculate total score if scores provided
+        scores = [x for x in [data.feasibility, data.market_potential, data.competition, data.tech_match, data.innovation] if x is not None]
+        total_score = round(sum(scores)/len(scores), 2) if scores else None
         conn.execute(
             """INSERT INTO ideas (title, description, problem, solution, tech_approach,
-               ref_links, estimated_hours, source_url, source_platform, source_title, tags, status)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+               ref_links, estimated_hours, source_url, source_platform, source_title, tags,
+               feasibility, market_potential, competition, tech_match, innovation, total_score,
+               evaluated_at, status)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'),?)""",
             (data.title, data.description, data.problem, data.solution, data.tech_approach,
              data.ref_links, data.estimated_hours, data.source_url, data.source_platform,
-             data.source_title, tags_json, 'candidate')
+             data.source_title, tags_json,
+             data.feasibility, data.market_potential, data.competition, data.tech_match, data.innovation,
+             total_score, 'candidate')
         )
         idea_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
         return {"id": idea_id, "message": "created"}
