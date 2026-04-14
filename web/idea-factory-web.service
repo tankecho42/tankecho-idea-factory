@@ -1,0 +1,13 @@
+[Unit]
+Description=Tankecho Idea Factory Web
+After=network.target
+
+[Service]
+Type=simple
+User=tank
+WorkingDirectory=/home/tank/projects/tankecho-idea-factory/web
+ExecStart=/usr/bin/python3 -m http.server 20008 --bind 0.0.0.0
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
