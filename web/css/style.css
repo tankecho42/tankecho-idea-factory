@@ -242,3 +242,10 @@ h3 { font-size: 14px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden;
   .dist-label { width: 60px; font-size: 11px; }
   .weekly-bars { height: 100px; }
 }
+
+/* Loading */
+.loading-bar { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 9999; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: loadingSlide 1s ease infinite; }
+@keyframes loadingSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+/* Safe areas for mobile */
+body { padding-bottom: env(safe-area-inset-bottom, 0); }

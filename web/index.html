@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Idea Factory 💡</title>
+<title>Idea Factory</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -26,6 +27,7 @@
   </header>
 
   <main>
+    <div class="loading-bar" v-if="loading"></div>
     <!-- Daily -->
     <div v-if="tab==='daily'" class="daily-view">
       <div class="pick-header" v-if="todayPicks.picks?.length">
