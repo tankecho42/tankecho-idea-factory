@@ -147,6 +147,7 @@ createApp({
       const d = await api(`/api/ideas/${idea.id}/favorite`, { method:'POST' });
       idea.is_favorite = d.is_favorite ? 1 : 0;
       loadStats();
+      showToast(d.is_favorite ? '⭐ 已收藏' : '取消收藏');
     };
 
     const changeStatus = async (idea, status) => {
